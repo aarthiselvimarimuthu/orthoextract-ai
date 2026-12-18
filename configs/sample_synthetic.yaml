@@ -1,0 +1,20 @@
+# Configuration used by scripts/run_example.(sh|bat) on the synthetic sample.
+# Step 1 runs the spectral baseline only. Step 3 (after the demo training) runs
+# with --set features.buildings.enabled=true --set features.roads.enabled=true
+# and the demo checkpoint.
+
+extends: default.yaml
+
+tiling:
+  tile_size: 512
+  overlap: 128
+
+models:
+  urban:
+    backend: smp
+    weights: examples/demo_model/demo_unet.pt
+    classes: {}
+
+output:
+  directory: examples/outputs
+  formats: [gpkg, geojson, shp, parquet]

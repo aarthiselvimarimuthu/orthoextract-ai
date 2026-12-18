@@ -1,0 +1,23 @@
+# Zero-shot baseline with a public ADE20K SegFormer checkpoint (downloaded from
+# Hugging Face on first use). No training needed, but ADE20K is street-level
+# imagery: expect weak, inconsistent results on nadir orthophotos. Use this to get
+# a first look or bootstrap labels, then fine-tune (see urban_deeplearning.yaml).
+# Mask2Former alternative: backend: mask2former, weights: facebook/mask2former-swin-large-ade-semantic
+
+extends: default.yaml
+
+models:
+  ade:
+    backend: segformer
+    weights: nvidia/segformer-b2-finetuned-ade-512-512
+    classes:                     # output name -> ADE20K label names (summed)
+      building: [building, house, skyscraper]
+      road: [road, path, sidewalk]
+      tree: [tree, plant]
+      water: [water, sea, river, lake]
+      grass: [grass, field]
+      swimming_pool: [swimming pool]
+
+features:
+  buildings: {enabled: true, model: ade, source: building, sam_refine: false}
+  roads: {enabled: true, model: ade, source: road}

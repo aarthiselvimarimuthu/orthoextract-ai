@@ -1,0 +1,108 @@
+{
+  "note": "Synthetic scene - verifies the pipeline mechanics, NOT accuracy on real orthophotos.",
+  "tree_canopy_pixel": {
+    "tp": 26378,
+    "fp": 6684,
+    "fn": 166,
+    "precision": 0.7978343717863409,
+    "recall": 0.9937462326702833,
+    "f1": 0.8850786833540248,
+    "iou": 0.7938485614541952
+  },
+  "tree_crowns_object_iou50": {
+    "n_pred": 60,
+    "n_true": 45,
+    "tp": 41,
+    "fp": 19,
+    "fn": 4,
+    "precision": 0.6833333333333333,
+    "recall": 0.9111111111111111,
+    "f1": 0.7809523809523808,
+    "mean_iou_matched": 0.7952802395556076
+  },
+  "water_pixel": {
+    "tp": 6300,
+    "fp": 0,
+    "fn": 169,
+    "precision": 1.0,
+    "recall": 0.9738754057814191,
+    "f1": 0.9867648210509828,
+    "iou": 0.9738754057814191
+  },
+  "swimming_pool_pixel": {
+    "tp": 857,
+    "fp": 0,
+    "fn": 4,
+    "precision": 1.0,
+    "recall": 0.9953542392566783,
+    "f1": 0.9976717112922002,
+    "iou": 0.9953542392566783
+  },
+  "canopy_coverage_pct": 3.15,
+  "road_demo": {
+    "raw_pixel": {
+      "tp": 106239,
+      "fp": 4117,
+      "fn": 6777,
+      "precision": 0.9626934647866904,
+      "recall": 0.9400350392864727,
+      "f1": 0.951229339397955,
+      "iou": 0.9069946129613345
+    },
+    "cleaned_pixel": {
+      "tp": 105261,
+      "fp": 632,
+      "fn": 7755,
+      "precision": 0.9940317112557016,
+      "recall": 0.9313813973242727,
+      "f1": 0.9616872764482046,
+      "iou": 0.9262019569196114
+    },
+    "segments": 19,
+    "bridged_gaps": 2,
+    "network_before_bridging": {
+      "segments": 19,
+      "components": 2,
+      "dangling_ends": 11,
+      "junctions": 6
+    },
+    "network_after_bridging": {
+      "segments": 21,
+      "components": 1,
+      "dangling_ends": 7,
+      "junctions": 6
+    },
+    "width_classes": {
+      "footpath": 1,
+      "local_road": 13,
+      "collector_road": 5
+    }
+  },
+  "building_separation_demo": {
+    "true_buildings": 12,
+    "connected_components": 10,
+    "after_watershed": 12,
+    "object_metrics_before": {
+      "n_pred": 10,
+      "n_true": 12,
+      "tp": 9,
+      "fp": 1,
+      "fn": 3,
+      "precision": 0.9,
+      "recall": 0.75,
+      "f1": 0.8181818181818182,
+      "mean_iou_matched": 0.9972006874062708
+    },
+    "object_metrics_after": {
+      "n_pred": 12,
+      "n_true": 12,
+      "tp": 12,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "mean_iou_matched": 0.9967010432329189
+    }
+  }
+}

@@ -1,0 +1,49 @@
+# Production-style configuration: a fine-tuned multi-class model for urban features,
+# the spectral baseline only where it is genuinely useful, and SAM refinement of
+# building outlines (GPU recommended).
+#
+# Prerequisite - train the urban model on your own labelled orthophotos:
+#   orthoextract make-training-tiles --image ortho.tif --labels labels.gpkg \
+#       --classes building road parking railway water bare_land agriculture sports_ground \
+#                 construction solar_panel sidewalk swimming_pool tree \
+#       --out data/tiles --target-gsd 0.3
+#   orthoextract train --data data/tiles --out models/urban_unet.pt --arch UnetPlusPlus --encoder efficientnet-b4
+# Train with the SAME bands and target_gsd you use here.
+
+extends: default.yaml
+
+raster:
+  target_gsd: 0.3            # must match the training GSD stored in the checkpoint
+
+tiling:
+  tile_size: 512
+  overlap: 128
+  batch_size: 8
+
+models:
+  urban:
+    backend: smp
+    weights: models/urban_unet.pt
+    classes: {}              # every trained class becomes an available source
+    params: {tta: true}      # flip test-time augmentation (+~2x time, usually +IoU)
+
+sam:
+  enabled: true
+  variant: sam2
+  checkpoint: facebook/sam2-hiera-large
+
+features:
+  # every layer defined in default.yaml - switch the urban ones on
+  buildings: {enabled: true, sam_refine: true}
+  roads: {enabled: true}
+  sidewalks: {enabled: true}
+  parking_areas: {enabled: true}
+  railways: {enabled: true}
+  solar_panels: {enabled: true}
+  construction_areas: {enabled: true}
+  agricultural_fields: {enabled: true}
+  bare_land: {enabled: true}
+  sports_grounds: {enabled: true}
+  tree_canopy: {model: urban, source: tree}   # trained model instead of spectral
+  swimming_pools: {model: urban, source: swimming_pool}
+  water: {model: urban, source: water}

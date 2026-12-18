@@ -1,0 +1,32 @@
+# Instance segmentation with an Ultralytics YOLO-seg model fine-tuned on aerial data.
+# Train it first, e.g.:
+#   yolo segment train model=yolo11m-seg.pt data=aerial_buildings.yaml imgsz=640 epochs=100
+# (COCO-pretrained weights do not contain aerial classes.)
+
+extends: default.yaml
+
+tiling:
+  tile_size: 640
+  overlap: 160
+
+models:
+  yolo:
+    backend: yolo
+    weights: models/yolo_aerial_seg.pt
+    classes: {building: [building], swimming_pool: [pool, swimming_pool], solar_panel: [solar_panel]}
+    params: {conf: 0.3, iou: 0.6}
+
+features:
+  buildings:
+    enabled: true
+    model: yolo
+    source: building
+    threshold: 0.3          # YOLO maps hold detection confidence
+    instances: {method: watershed, min_separation_m: 0.8}
+  swimming_pools: {model: yolo, source: swimming_pool, threshold: 0.3}
+  solar_panels:
+    model: yolo
+    source: solar_panel
+    threshold: 0.3
+    min_area_m2: 2
+    regularize: {enabled: true}

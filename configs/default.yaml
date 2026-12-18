@@ -1,0 +1,261 @@
+# =============================================================================
+# OrthoExtract - default configuration
+# -----------------------------------------------------------------------------
+# Works out of the box with NO downloaded weights: vegetation, tree canopy,
+# grass, water and swimming pools come from the training-free spectral baseline.
+# Buildings, roads and the other urban classes need a trained deep-learning model;
+# they are defined below but disabled until you point `models.urban.weights` at
+# a checkpoint (see configs/urban_deeplearning.yaml and README "Training").
+#
+# All distances are in metres and all areas in square metres; they are converted
+# to pixels using the actual image resolution at run time.
+# Override anything from the CLI:  --set tiling.tile_size=1024
+# =============================================================================
+
+raster:
+  bands: [1, 2, 3]          # 1-based R, G, B band indices
+  nir_band: null            # e.g. 4 for RGBN orthophotos -> enables NDVI/NDWI
+  target_gsd: null          # resample to the model's training GSD (m/px); null = native
+  stretch: auto             # auto | none | percentile  (auto: uint8 as-is, others percentile)
+  percentile_clip: [2.0, 98.0]
+  allow_missing_crs: false
+  assume_crs: null          # used ONLY when the file has no CRS (the app asks for it)
+
+tiling:
+  tile_size: 512
+  overlap: 128              # px; predictions are blended with a cosine window
+  batch_size: 4             # reduce if you run out of GPU memory (auto-retries at 1 on OOM)
+  blend: cosine
+  read_workers: 2           # threads prefetching tiles from disk
+  skip_empty_tiles: true
+
+models:
+  spectral:
+    backend: spectral       # no weights needed; see docs/MODELS.md for limitations
+    params: {}              # e.g. {exg_threshold: 0.05, tree_texture: 0.03}
+
+  urban:                    # multi-class semantic model for buildings/roads/etc.
+    backend: smp
+    weights: models/urban_unet.pt     # produced by `orthoextract train`
+    classes: {}                       # {} = every non-background class of the checkpoint
+    params: {tta: false}
+
+sam:
+  enabled: false
+  variant: sam2             # sam2 | sam
+  checkpoint: facebook/sam2-hiera-large
+  min_iou_with_prediction: 0.5
+  max_instances_per_tile: 200
+
+features:
+  # The desktop app / wizard show every entry below in the Layers panel.
+  # `label` and `group` control how a layer is displayed; `enabled` is only the
+  # default selection for command-line runs.
+
+  # ================================================================ Built-up
+  buildings:
+    label: Buildings
+    group: Built-up
+    enabled: false          # needs models.urban.weights (a trained model)
+    model: urban
+    source: building
+    threshold: 0.5
+    min_area_m2: 10
+    simplify_tolerance_m: 0.3
+    morphology: {open_radius_m: 0.3, close_radius_m: 0.5, fill_holes_max_m2: 4}
+    instances: {method: watershed, min_separation_m: 1.0, smoothing_px: 1.0}
+    regularize: {enabled: true, rectangularity_threshold: 0.85, orthogonalize: true}
+
+  swimming_pools:
+    label: Swimming pools
+    group: Built-up
+    model: spectral
+    source: swimming_pool
+    threshold: 0.5
+    min_area_m2: 6
+    simplify_tolerance_m: 0.2
+    morphology: {open_radius_m: 0.25, close_radius_m: 0.25}
+    regularize: {enabled: true, rectangularity_threshold: 0.8}
+
+  solar_panels:
+    label: Solar panels
+    group: Built-up
+    enabled: false
+    model: urban
+    source: solar_panel
+    threshold: 0.5
+    min_area_m2: 2            # needs <= 0.15 m GSD
+    regularize: {enabled: true, rectangularity_threshold: 0.75}
+
+  construction_areas:
+    label: Construction areas
+    group: Built-up
+    enabled: false
+    model: urban
+    source: construction
+    threshold: 0.5
+    min_area_m2: 100
+    smooth: true
+
+  # ================================================================ Transport
+  roads:
+    label: Roads + centerlines
+    group: Transport
+    enabled: false
+    model: urban
+    source: road
+    threshold: 0.45
+    min_area_m2: 20
+    simplify_tolerance_m: 0.5
+    morphology: {open_radius_m: 0.5, close_radius_m: 1.5, fill_holes_max_m2: 25}
+    road:
+      centerlines: true
+      spur_length_m: 8
+      max_gap_m: 15
+      max_gap_angle_deg: 35
+      min_centerline_length_m: 5
+      width_classes: {footpath: 3.0, local_road: 7.0, collector_road: 12.0, major_road: 1000000}
+
+  sidewalks:
+    label: Footpaths / sidewalks
+    group: Transport
+    enabled: false
+    model: urban
+    source: sidewalk
+    threshold: 0.5
+    min_area_m2: 5
+    morphology: {close_radius_m: 0.5}
+    road: {centerlines: true, spur_length_m: 3, max_gap_m: 6, width_classes: {sidewalk: 1000}}
+
+  parking_areas:
+    label: Parking areas
+    group: Transport
+    enabled: false
+    model: urban
+    source: parking
+    threshold: 0.5
+    min_area_m2: 50
+    simplify_tolerance_m: 0.5
+    morphology: {open_radius_m: 0.5, close_radius_m: 1.0, fill_holes_max_m2: 20}
+    regularize: {enabled: true, rectangularity_threshold: 0.8}
+
+  railways:
+    label: Railway tracks
+    group: Transport
+    enabled: false
+    model: urban
+    source: railway
+    geometry: line
+    threshold: 0.5
+    morphology: {close_radius_m: 1.0}
+    road: {spur_length_m: 10, max_gap_m: 30, max_gap_angle_deg: 20, min_centerline_length_m: 20,
+           width_classes: {railway: 1000}}
+
+  # ================================================================ Vegetation
+  tree_canopy:
+    label: Trees / tree canopy
+    group: Vegetation
+    model: spectral
+    source: tree_canopy
+    threshold: 0.5
+    min_area_m2: 3
+    simplify_tolerance_m: 0.2
+    smooth: true
+    morphology: {open_radius_m: 0.3, close_radius_m: 0.5, fill_holes_max_m2: 2}
+    canopy: {individual_crowns: true, min_crown_radius_m: 1.5, smoothing_m: 0.5}
+    subtract: [water, swimming_pools]
+
+  grass:
+    label: Grass
+    group: Vegetation
+    model: spectral
+    source: grass
+    threshold: 0.5
+    min_area_m2: 25
+    simplify_tolerance_m: 0.5
+    smooth: true
+    morphology: {open_radius_m: 0.5, close_radius_m: 0.5, fill_holes_max_m2: 4}
+    subtract: [tree_canopy]
+
+  green_spaces:
+    label: All vegetation / green spaces
+    group: Vegetation
+    model: spectral
+    source: vegetation
+    threshold: 0.5
+    min_area_m2: 50
+    simplify_tolerance_m: 0.5
+    smooth: true
+    morphology: {open_radius_m: 0.5, close_radius_m: 1.0, fill_holes_max_m2: 10}
+
+  agricultural_fields:
+    label: Agricultural fields
+    group: Vegetation
+    enabled: false
+    model: urban
+    source: agriculture
+    threshold: 0.5
+    min_area_m2: 500
+    simplify_tolerance_m: 1.0
+    morphology: {open_radius_m: 1.0, close_radius_m: 2.0, fill_holes_max_m2: 100}
+
+  # ================================================================ Water & land
+  water:
+    label: Water bodies
+    group: Water & land
+    model: spectral
+    source: water
+    threshold: 0.5
+    min_area_m2: 10
+    simplify_tolerance_m: 0.3
+    smooth: true
+    morphology: {open_radius_m: 0.5, close_radius_m: 0.5, fill_holes_max_m2: 5, median_filter_m: 0.75}
+
+  bare_land:
+    label: Bare land / open spaces
+    group: Water & land
+    enabled: false
+    model: urban
+    source: bare_land
+    threshold: 0.5
+    min_area_m2: 100
+    smooth: true
+    simplify_tolerance_m: 0.5
+    morphology: {open_radius_m: 1.0, close_radius_m: 1.0, fill_holes_max_m2: 25}
+
+  sports_grounds:
+    label: Sports grounds
+    group: Water & land
+    enabled: false
+    model: urban
+    source: sports_ground
+    threshold: 0.5
+    min_area_m2: 200
+    simplify_tolerance_m: 0.5
+    regularize: {enabled: true, rectangularity_threshold: 0.75}
+
+quality:
+  remove_duplicates: true
+  duplicate_iou: 0.9
+  fix_invalid: true
+  validate_topology: true
+  check_road_connectivity: true
+  low_confidence_review: 0.6     # below -> review_status = needs_review
+
+output:
+  directory: outputs
+  formats: [gpkg, geojson]       # gpkg | shp | geojson | parquet
+  output_crs: null               # null = same CRS as the input orthophoto (recommended; the app always uses this)
+  geojson_rfc7946: false         # true -> WGS84 GeoJSON per RFC 7946
+  write_probability_rasters: true
+  write_qa_report: true
+
+runtime:
+  device: auto                   # auto | cuda | cpu | mps
+  precision: fp16                # fp16 / bf16 autocast on GPU; CPU uses fp32
+  work_dir: null                 # tile cache for resume (default <output>/<image>/_work)
+  resume: true
+  keep_tile_cache: false
+  num_workers: 1                 # >1: vectorise features in parallel processes
+  chunk_size: 4096               # px per vectorisation chunk (memory bound)
+  log_level: INFO
